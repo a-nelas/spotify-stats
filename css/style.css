@@ -79,19 +79,10 @@ header h1 .brand {
   color: var(--text-muted);
 }
 
-.icon-btn {
-  position: absolute;
-  top: 0;
-  right: 0;
-  background: none;
-  border: none;
-  font-size: 1.4rem;
-  cursor: pointer;
-  opacity: 0.8;
-}
-
-.icon-btn:hover {
-  opacity: 1;
+.auth-btn {
+  margin-top: 14px;
+  padding: 8px 18px;
+  font-size: 0.85rem;
 }
 
 .card {
@@ -129,19 +120,7 @@ a {
 }
 
 /* Forms */
-.field {
-  margin: 12px 0;
-}
-
-.field label {
-  display: block;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-}
-
-input[type="text"],
-input[type="password"] {
+input[type="text"] {
   width: 100%;
   padding: 12px 14px;
   border-radius: 8px;
@@ -178,12 +157,6 @@ button.primary {
 
 button.primary:hover {
   background: var(--green-bright);
-}
-
-.actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 12px;
 }
 
 #search-form {

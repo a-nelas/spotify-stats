@@ -13,31 +13,8 @@
       <span class="brand">Spotify</span> Song Stats
     </h1>
     <p class="subtitle">Paste a Spotify track link to see its stats</p>
-    <button id="settings-btn" class="icon-btn" title="API credentials">⚙️</button>
+    <button id="auth-btn" class="primary auth-btn">Log in with Spotify</button>
   </header>
-
-  <!-- Credentials panel -->
-  <section id="settings-panel" class="card hidden">
-    <h2>Spotify API Credentials</h2>
-    <p class="hint">
-      Create an app at
-      <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>
-      and paste its Client ID and Client Secret below.
-      They are stored <strong>only in your browser</strong> (localStorage) — never sent anywhere except Spotify.
-    </p>
-    <div class="field">
-      <label for="client-id">Client ID</label>
-      <input type="text" id="client-id" autocomplete="off" spellcheck="false" />
-    </div>
-    <div class="field">
-      <label for="client-secret">Client Secret</label>
-      <input type="password" id="client-secret" autocomplete="off" spellcheck="false" />
-    </div>
-    <div class="actions">
-      <button id="save-credentials" class="primary">Save</button>
-      <button id="clear-credentials">Clear</button>
-    </div>
-  </section>
 
   <!-- Search -->
   <section class="card">
@@ -99,6 +76,6 @@
     <p>Built with the <a href="https://developer.spotify.com/documentation/web-api" target="_blank" rel="noopener">Spotify Web API</a>. Not affiliated with Spotify.</p>
   </footer>
 
-  <script src="js/app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

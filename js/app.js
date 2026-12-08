@@ -1,113 +1,71 @@
 /* Spotify Song Stats — static client for the Spotify Web API.
- * Credentials live in localStorage only; the token is fetched with the
- * Client Credentials flow directly from the browser (Spotify's token
- * endpoint allows CORS). */
+ * Users log in with Spotify (Authorization Code + PKCE, see auth.js):
+ * no client secret is needed or stored. */
 
-const STORAGE_KEYS = {
-  clientId: "spotify_client_id",
-  clientSecret: "spotify_client_secret",
-  token: "spotify_token",
-  tokenExpiry: "spotify_token_expiry",
-};
+import {
+  isLoggedIn,
+  login,
+  logout,
+  handleRedirect,
+  refreshToken,
+  getAccessToken,
+} from "./auth.js";
 
 const els = {
-  settingsPanel: document.getElementById("settings-panel"),
-  settingsBtn: document.getElementById("settings-btn"),
-  clientId: document.getElementById("client-id"),
-  clientSecret: document.getElementById("client-secret"),
-  saveCredentials: document.getElementById("save-credentials"),
-  clearCredentials: document.getElementById("clear-credentials"),
+  authBtn: document.getElementById("auth-btn"),
   form: document.getElementById("search-form"),
   input: document.getElementById("track-input"),
   status: document.getElementById("status"),
   results: document.getElementById("results"),
 };
 
-/* ---------- credentials ---------- */
-
-function getCredentials() {
-  const id = localStorage.getItem(STORAGE_KEYS.clientId);
-  const secret = localStorage.getItem(STORAGE_KEYS.clientSecret);
-  return id && secret ? { id, secret } : null;
-}
-
-function hasCredentials() {
-  return getCredentials() !== null;
-}
-
-els.settingsBtn.addEventListener("click", () => {
-  els.settingsPanel.classList.toggle("hidden");
-  els.clientId.value = localStorage.getItem(STORAGE_KEYS.clientId) || "";
-  els.clientSecret.value = localStorage.getItem(STORAGE_KEYS.clientSecret) || "";
-});
-
-els.saveCredentials.addEventListener("click", () => {
-  const id = els.clientId.value.trim();
-  const secret = els.clientSecret.value.trim();
-  if (!id || !secret) {
-    showStatus("Both Client ID and Client Secret are required.", "error");
-    return;
-  }
-  localStorage.setItem(STORAGE_KEYS.clientId, id);
-  localStorage.setItem(STORAGE_KEYS.clientSecret, secret);
-  invalidateToken();
-  els.settingsPanel.classList.add("hidden");
-  showStatus("Credentials saved in this browser.", "info");
-});
-
-els.clearCredentials.addEventListener("click", () => {
-  Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
-  els.clientId.value = "";
-  els.clientSecret.value = "";
-  showStatus("Credentials cleared.", "info");
-});
+// Remove credentials saved by the old Client ID / Secret version of this site.
+["spotify_client_id", "spotify_client_secret", "spotify_token", "spotify_token_expiry"]
+  .forEach((k) => localStorage.removeItem(k));
 
 /* ---------- auth ---------- */
 
-function invalidateToken() {
-  localStorage.removeItem(STORAGE_KEYS.token);
-  localStorage.removeItem(STORAGE_KEYS.tokenExpiry);
+function updateAuthButton() {
+  const loggedIn = isLoggedIn();
+  els.authBtn.textContent = loggedIn ? "Log out" : "Log in with Spotify";
+  els.authBtn.classList.toggle("primary", !loggedIn);
 }
 
-async function getToken() {
-  const cached = localStorage.getItem(STORAGE_KEYS.token);
-  const expiry = Number(localStorage.getItem(STORAGE_KEYS.tokenExpiry) || 0);
-  if (cached && Date.now() < expiry - 60_000) return cached;
-
-  const { id, secret } = getCredentials();
-
-  const res = await fetch("https://accounts.spotify.com/api/token", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Authorization: "Basic " + btoa(`${id}:${secret}`),
-    },
-    body: "grant_type=client_credentials",
-  });
-
-  if (!res.ok) {
-    invalidateToken();
-    throw new Error(
-      res.status === 400 || res.status === 401
-        ? "Spotify rejected the credentials. Check your Client ID and Secret (⚙️)."
-        : `Token request failed (HTTP ${res.status}).`
-    );
+els.authBtn.addEventListener("click", () => {
+  if (isLoggedIn()) {
+    logout();
+    els.results.classList.add("hidden");
+    updateAuthButton();
+    showStatus("Logged out.", "info");
+  } else {
+    login();
   }
+});
 
-  const data = await res.json();
-  localStorage.setItem(STORAGE_KEYS.token, data.access_token);
-  localStorage.setItem(
-    STORAGE_KEYS.tokenExpiry,
-    String(Date.now() + data.expires_in * 1000)
-  );
-  return data.access_token;
+function sessionExpired() {
+  logout();
+  updateAuthButton();
+  return new Error("Your Spotify session expired. Log in again.");
+}
+
+async function spotifyFetch(path) {
+  const token = await getAccessToken();
+  if (!token) throw sessionExpired();
+  return fetch(`https://api.spotify.com/v1/${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
 }
 
 async function apiGet(path) {
-  const token = await getToken();
-  const res = await fetch(`https://api.spotify.com/v1/${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  let res = await spotifyFetch(path);
+  if (res.status === 401) {
+    try {
+      await refreshToken();
+    } catch {
+      throw sessionExpired();
+    }
+    res = await spotifyFetch(path);
+  }
   if (!res.ok) {
     const err = new Error(`Spotify API error (HTTP ${res.status}) on ${path}`);
     err.status = res.status;
@@ -352,9 +310,8 @@ function renderAlbum(album) {
 els.form.addEventListener("submit", async (e) => {
   e.preventDefault();
 
-  if (!hasCredentials()) {
-    els.settingsPanel.classList.remove("hidden");
-    showStatus("Enter your Spotify API credentials first (⚙️).", "error");
+  if (!isLoggedIn()) {
+    showStatus("Log in with Spotify first (button at the top).", "error");
     return;
   }
 
@@ -397,7 +354,10 @@ els.form.addEventListener("submit", async (e) => {
   }
 });
 
-// Prompt for credentials on first visit
-if (!hasCredentials()) {
-  els.settingsPanel.classList.remove("hidden");
+// Finish a login if Spotify just redirected back here.
+try {
+  await handleRedirect();
+} catch (err) {
+  showStatus(err.message, "error");
 }
+updateAuthButton();

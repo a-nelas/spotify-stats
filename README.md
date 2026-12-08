@@ -6,9 +6,17 @@ A static website (GitHub Pages–ready) that takes a Spotify track link and show
 
 ## Setup
 
-1. Create a Spotify app at the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) to get a **Client ID** and **Client Secret**.
-2. Open the site, click ⚙️, and paste your credentials. They are stored only in your browser's localStorage and sent only to Spotify's token endpoint — never committed to this repo or any server.
-3. Paste any Spotify track link (`https://open.spotify.com/track/…`, `spotify:track:…`, or a bare track ID) and hit **Get Stats**.
+1. Open the site and click **Log in with Spotify**.
+2. Paste any Spotify track link (`https://open.spotify.com/track/…`, `spotify:track:…`, or a bare track ID) and hit **Get Stats**.
+
+No Client ID or Secret to paste: the site uses Spotify's PKCE login, which needs only the app's public Client ID (in [`js/config.js`](js/config.js)).
+
+### Maintainer setup
+
+In the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), on the app whose Client ID is in `js/config.js`:
+
+- Add these **Redirect URIs**: `https://a-nelas.github.io/spotify-stats/` and, for local testing, `http://127.0.0.1:4173/` (Spotify rejects `localhost`, so open the local server via `127.0.0.1`).
+- While the app is in Development Mode, only accounts added under **User Management** can log in. Add anyone else who should use the site there.
 
 ## What it shows
 
@@ -25,4 +33,4 @@ A static website (GitHub Pages–ready) that takes a Spotify track link and show
 
 ## Tech
 
-Plain HTML/CSS/JS — no build step, no dependencies. Auth uses the [Client Credentials flow](https://developer.spotify.com/documentation/web-api/tutorials/client-credentials-flow) directly from the browser.
+Plain HTML/CSS/JS — no build step, no dependencies. Auth uses the [Authorization Code flow with PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) directly from the browser, with no client secret; tokens stay in localStorage.
